@@ -1,0 +1,204 @@
+**[section_01]**  
+Parsing and internalizing the rules  
+**[atomic_01_01]**  
+The archive contains $n$ chambers labeled $1$ through $n$. There are two independent undirected edge sets connecting chambers: $p$ “silent corridors” and $m$ “glyph doors.” Silent corridors can be traversed freely at any moment, while each glyph door must be oriented permanently in exactly one of the two possible directions.
+
+**[atomic_01_02]**  
+Each glyph door $i$ is described by three values $(u_i, v_i, c_i)$ where it connects chambers $u_i$ and $v_i$, and its sigil is $c_i \in \{0,1\}$. The sigil is a label used only in the calmness restriction and in some constraints; it does not change the orientation encoding.
+
+**[atomic_01_03]**  
+Once oriented, a glyph door can only be traversed in its allowed direction. Such a traversal is called a glyph step, and the step inherits the sigil $c$ of that door. Silent corridors do not have sigils and do not count as glyph steps.
+
+**[atomic_01_04]**  
+An orientation is called calm if no explorer can perform two glyph steps with the same sigil consecutively, even if the explorer is allowed to traverse any number of silent corridors between those two glyph steps. This means “consecutive” is defined only among glyph steps, and silent movement can be inserted arbitrarily between them.
+
+**[atomic_01_05]**  
+There are three families of additional constraints, all of which must be satisfied simultaneously with calmness: chamber edicts, parity pacts, and manufacturer locks. Each family can restrict orientations, and contradictions can arise across families (for example, a lock can force a door orientation that violates an edict).
+
+**[atomic_01_06]**  
+A chamber edict has the form $(x,c,t)$ with $c,t \in \{0,1\}$. It applies only to glyph doors of sigil $c$ that are incident to chamber $x$:
+- If $t=0$, all those sigil-$c$ glyph doors must be oriented outward from $x$.
+- If $t=1$, all those sigil-$c$ glyph doors must be oriented inward to $x$.
+If chamber $x$ has no incident sigil-$c$ glyph doors, the edict imposes no restriction (it is effectively vacuous).
+
+**[atomic_01_07]**  
+A parity pact has the form $(a,c_a,b,c_b,w)$ with $c_a,c_b,w \in \{0,1\}$. The pact compares two binary “roles” associated with the silent-corridor connected component containing $a$ (for sigil $c_a$) and the component containing $b$ (for sigil $c_b$), and requires their XOR to equal $w$.
+
+**[atomic_01_08]**  
+A manufacturer lock has the form $(i,b)$ with $b \in \{0,1\}$. It fixes the output bit associated with glyph door $i$ to be exactly $b$, where the output bit is defined by the orientation encoding:
+- $s_i=0$ means $u_i \to v_i$
+- $s_i=1$ means $v_i \to u_i$
+Among all valid calm orientations satisfying all constraints, the required output is the lexicographically smallest binary string $s$ (with "0" < "1").
+
+---
+
+**[section_02]**  
+Designing test cases and listing edge conditions  
+**[atomic_02_01]**  
+The case $m=0$ (no glyph doors) is an important formatting edge: the output must still print `YES` and then a binary string of length $0`, which is an empty line. This checks that the solution does not assume at least one door exists.
+
+**[atomic_02_02]**  
+A glyph door whose endpoints lie in the same silent-corridor connected component is a structural edge case. After contracting silent corridors, such a door becomes a self-loop between a contracted node and itself, which can force impossibility under the calmness interpretation. A test should explicitly include this scenario.
+
+**[atomic_02_03]**  
+Vacuous edicts must be handled: include an edict $(x,c,t)$ where chamber $x$ has zero incident glyph doors of sigil $c$. The correct behavior is that this edict has no effect and should not cause rejection.
+
+**[atomic_02_04]**  
+Multiple edicts can conflict: for the same chamber $x$ and sigil $c$, include two edicts demanding opposite behaviors (one with $t=0$ and one with $t=1$). This checks that contradictions are detected even when the rest of the instance looks harmless.
+
+**[atomic_02_05]**  
+Parity pacts can collapse to a self-constraint after silent-corridor contraction. For example, if $\text{comp}(a)=\text{comp}(b)$ and $c_a=c_b$, then the pact becomes $X \oplus X = w$, which is satisfiable only when $w=0$. A test with $w=1$ must yield `NO`.
+
+**[atomic_02_06]**  
+Manufacturer locks can conflict with calmness or edicts. A good test is to add a lock that forces a particular door direction and then add an edict on an endpoint that forces the opposite direction for that sigil, ensuring the instance becomes impossible.
+
+**[atomic_02_07]**  
+Sigils $0$ and $1$ should be tested independently: create instances where only sigil-$0$ doors exist, only sigil-$1$ doors exist, and instances where both exist but constraints apply only to one sigil. This guards against accidental mixing of sigil logic.
+
+**[atomic_02_08]**  
+Lexicographic minimality should be tested with instances having multiple valid solutions. Construct a case where the first few bits can differ across solutions (e.g., due to symmetry or free choices) so that the expected output specifically validates that the smallest string is chosen.
+
+---
+
+**[section_03]**  
+Implementing brute-force orientation search  
+**[atomic_03_01]**  
+A direct first attempt is to treat each glyph door as an independent binary choice (two possible orientations), enumerate all $2^m$ orientation strings, and check each candidate for validity. This would also naturally produce the lexicographically smallest solution if candidates are checked in increasing lexicographic order.
+
+**[atomic_03_02]**  
+For each candidate orientation, one would need to validate calmness (no two consecutive glyph steps of the same sigil are possible even with silent-corridor travel), validate all chamber edicts (local direction requirements), validate parity pacts (relations between roles of silent components), and validate manufacturer locks (fixed bits in the output string).
+
+**[atomic_03_03]**  
+Even before considering time, brute force is brittle with respect to implementation details: checking calmness naively by simulating all possible explorer moves is not feasible, because the explorer can traverse silent corridors arbitrarily and choose among many doors, creating many possible sequences.
+
+**[atomic_03_04]**  
+The decisive issue is the exponential state space. With $m$ as large as $2 \cdot 10^5$, enumerating $2^m$ candidates is impossible.
+- Time complexity: $O(2^m \cdot T_{\text{check}})$ for any nontrivial check cost $T_{\text{check}}$
+- Space complexity: at least $O(n+m)$ to store the instance  
+This approach fails immediately for the given constraints.
+
+**[atomic_03_05]**  
+This failure motivates replacing per-door enumeration with a representation that captures how calmness and constraints restrict orientations globally, so that feasibility can be decided without exploring exponentially many strings.
+
+---
+
+**[section_04]**  
+Formulating the problem as XOR equations and attempting Gaussian elimination  
+**[atomic_04_01]**  
+A more structured attempt is to exploit the contraction viewpoint: since silent corridors can be traversed arbitrarily between glyph steps, only the connected components formed by silent corridors matter for consecutive-step reasoning. This encourages describing behavior per silent component rather than per individual chamber.
+
+**[atomic_04_02]**  
+Under the calmness interpretation on the contracted graph, each contracted component must behave uniformly for each sigil: all incident sigil-$c$ glyph doors must be oriented either all entering or all leaving that component. This allows defining a binary role variable per pair (component, sigil).
+
+**[atomic_04_03]**  
+Once such role variables exist, each constraint family naturally becomes an XOR condition over $\{0,1\}$ variables: edges relate two endpoints, pacts specify XOR relations, and edicts/locks become fixed-value constraints. This turns the feasibility part into a system of linear equations over $\mathbb{F}_2$.
+
+**[atomic_04_04]**  
+A standard generic method to solve XOR linear systems is Gaussian elimination. If we let $V$ be the number of variables (here, $V = 2C$ where $C$ is the number of silent-corridor components), and $E$ be the number of equations, elimination can determine feasibility and produce one assignment.
+
+**[atomic_04_05]**  
+The problem is scale: $C$ can be as large as $n$, so $V$ can be up to $2n \le 4 \cdot 10^5$. Dense Gaussian elimination is infeasible in both time and memory.
+- Time complexity (dense): $O(V^3)$
+- Space complexity (dense): $O(V^2)$  
+This fails by many orders of magnitude.
+
+**[atomic_04_06]**  
+Additionally, even if feasibility were obtained, lexicographically smallest output would require controlling degrees of freedom in a very specific way. Using elimination to repeatedly enforce prefix choices (or to derive a canonical lexicographic minimum) would add further heavy overhead, making this approach impractical even beyond the base infeasibility of $O(V^3)$.
+
+---
+
+**[section_05]**  
+Propagating XOR assignments on a graph and re-solving for lexicographic choices  
+**[atomic_05_01]**  
+Since most equations are of the form $A \oplus B = w$ and $A = t$, an intuitive refinement is to avoid full linear algebra and instead view variables as nodes in a graph, with edges labeled by $w$. In each connected component of this constraint graph, values can be propagated by a BFS/DFS-style traversal: assign a starting value and derive all others, checking for contradictions when revisiting nodes.
+
+**[atomic_05_02]**  
+This propagation-based feasibility check is much faster than Gaussian elimination because it never performs row operations across many variables. For a single feasibility run, it can operate in linear time in the size of the constraint graph.
+- Time complexity for one feasibility check: $O(V+E)$
+- Space complexity: $O(V+E)$ for adjacency plus visitation state
+
+**[atomic_05_03]**  
+However, this only produces some valid assignment (often depending on arbitrary starting values per connected component). The output requirement is stronger: among all valid assignments, we must output the lexicographically smallest string $s$ of length $m$.
+
+**[atomic_05_04]**  
+A tempting way to enforce lexicographic order is to decide bits from left to right: for each position $i$, try to force $s_i=0$ by adding a temporary constraint, re-check feasibility, and if it becomes impossible then force $s_i=1$ instead. This matches a common greedy template used in constraint problems.
+
+**[atomic_05_05]**  
+The downside is that the feasibility check would be repeated up to $m$ times, and each check can cost $O(V+E)$. This yields:
+- Time complexity: $O(m(V+E))$ in the worst case
+- Space complexity: $O(V+E)$  
+With $m$ and $V+E$ both up to about $2 \cdot 10^5$, this can reach around $10^{10}$ operations, which is far too slow.
+
+**[atomic_05_06]**  
+This approach is still a meaningful improvement over cubic elimination (quadratic-style work instead of cubic), but it fails to meet performance limits. The repeated re-solving indicates we need a data structure that supports maintaining XOR constraints once, while resolving lexicographic choices without restarting propagation.
+
+---
+
+**[section_06]**  
+Maintaining XOR constraints with parity DSU and fixing lexicographic freedom greedily  
+**[atomic_06_01]**  
+To avoid repeated re-solving, we shift from recomputation (BFS/DFS each time) to an incremental constraint-maintenance structure: a disjoint set union (DSU) augmented with parity information. This structure is specifically designed for constraints of the form $\text{value}(a) \oplus \text{value}(b) = w$ and single-variable assignments.
+
+**[atomic_06_02]**  
+Before applying XOR constraints, we must align the model with the calmness rule. Silent corridors define connected components in which an explorer can reposition freely between glyph steps, so we first group chambers by silent-corridor connectivity and treat each group as a unit for role variables. Each role variable corresponds to a pair (silent component, sigil), so the total variable count is $V = 2C$.
+
+**[atomic_06_03]**  
+Calmness translates to a constraint on every glyph door that connects two different silent components: for a door of sigil $c$ between components $U$ and $V$, the roles must differ:
+$$
+X[U][c] \oplus X[V][c] = 1.
+$$
+If a glyph door is inside the same silent component, this becomes a contradiction immediately, and the instance must be rejected.
+
+**[atomic_06_04]**  
+All other rules map to the same XOR/assignment interface:
+- Edict $(x,c,t)$ becomes $X[\text{comp}(x)][c]=t$ when it is not vacuous.
+- Pact $(a,c_a,b,c_b,w)$ becomes $X[\text{comp}(a)][c_a] \oplus X[\text{comp}(b)][c_b] = w$.
+- Lock $(i,b)$ becomes a fixed assignment for the variable that determines the output bit of door $i$ under the required encoding.  
+With parity DSU, each such condition is either merged (for XOR) or fixes a root value (for assignment), and contradictions are detected online.
+
+**[atomic_06_05]**  
+After processing all mandatory constraints, each DSU connected component of variables has one of two states:
+- Fixed: the component’s root value is determined, so every variable in it is determined.
+- Free: the component has no fixed root value, meaning all variables in the component can be flipped simultaneously (XOR with $1$) without violating any constraints.  
+This “component-wide flip” is the only remaining degree of freedom, and it is exactly what lexicographic minimization must exploit.
+
+**[atomic_06_06]**  
+Lexicographic minimization is achieved without re-solving: scan doors $i=1..m$ in order. Each output bit $s_i$ depends on exactly one DSU variable. If that variable’s DSU component is still free at the moment it first appears in the scan, we choose the root value so that $s_i=0$, thereby fixing the entire component in the way that benefits the earliest affected position. If the component is already fixed, the bit is already determined and we move on.
+
+**[atomic_06_07]**  
+This greedy fixing works because a DSU component can only influence output positions where its variables appear; the first such position is the earliest one, and choosing the smallest possible bit there is always optimal for lexicographic order. Importantly, the choice is made once per DSU component, so the total work remains near-linear.
+
+**[atomic_06_08]**  
+The resulting complexity is strictly better than the previous $O(m(V+E))$ re-solving approach:
+- Time complexity: $O((V+E)\alpha(V) + m\alpha(V))$, which is effectively $O((n+m+p+k+r+q)\alpha(n))$
+- Space complexity: $O(V) + O(n+m)$ for inputs and DSU state  
+This meets constraints while producing the lexicographically smallest valid string.
+
+---
+
+**[section_07]**  
+Validating correctness, corner-case handling, and output formation  
+**[atomic_07_01]**  
+Correctness hinges on the calmness-to-role equivalence: if within a contracted component and a fixed sigil $c$ there exist both an incoming and an outgoing sigil-$c$ door, then an explorer can take an incoming sigil-$c$ glyph step into the component, traverse silent corridors within the component, and then take an outgoing sigil-$c$ glyph step out, producing two consecutive steps of sigil $c$. Therefore, calmness forces uniform orientation (all in or all out) per (component, sigil).
+
+**[atomic_07_02]**  
+The parity equations are consistent with this role model: if one endpoint component is a Source for sigil $c$ and the other is a Sink for sigil $c$, the glyph door must be oriented Source $\to$ Sink. This produces the fixed XOR relation $X[U][c] \oplus X[V][c] = 1$ for every glyph door between distinct components and ensures calmness is enforced globally rather than locally per door.
+
+**[atomic_07_03]**  
+Contradictions are detected in three main structural ways that must be explicitly handled:
+1. A glyph door within the same silent component implies an unsatisfiable requirement (a self-loop with XOR $=1$).
+2. A parity pact that collapses to $X \oplus X = 1$ after contraction is impossible.
+3. Any edict/lock that forces a variable to two different values must cause immediate failure.  
+A correct implementation must reject all these cases with `NO`.
+
+**[atomic_07_04]**  
+Vacuous edicts must be treated carefully for correctness: an edict $(x,c,t)$ should only constrain the instance if chamber $x$ actually has at least one incident sigil-$c$ glyph door. Otherwise, enforcing it would incorrectly restrict a variable that might not even be meaningfully connected to any door of that sigil.
+
+**[atomic_07_05]**  
+The greedy lexicographic rule is validated by a first-influence argument: a free DSU component represents a global flip choice affecting multiple output positions. The earliest output index influenced by that component is the first time any of its variables appears while scanning doors in order. Choosing the flip to make that earliest bit $0$ cannot worsen any earlier bit (since none are affected) and strictly improves or matches the lexicographic order compared to choosing $1$ there.
+
+**[atomic_07_06]**  
+After greedy decisions, any DSU component still free can be assigned an arbitrary root value (commonly $0$) because it does not affect any locked decision or any earlier lexicographic choice. This ensures all variables become concrete and every output bit can be computed deterministically.
+
+**[atomic_07_07]**  
+Output formation must respect edge cases: when $m=0$, the required binary string is empty, so printing `YES` followed by a blank line is correct. When $m>0$, the produced string must be exactly length $m$ and aligned with the input order of doors, since lexicographic order is defined over that index order.

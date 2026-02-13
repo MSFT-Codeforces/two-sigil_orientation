@@ -1,0 +1,16 @@
+{
+  "original": "https://www.codeforces.com/problemset/problem/1144/F",
+  "title": "Two-Sigil Orientation",
+  "tags": [
+    "Basic Data Structures",
+    "Graph Algorithms",
+    "Graphs and Networks",
+    "Greedy Algorithms",
+    "Algorithm Complexity and Big O Notation"
+  ],
+  "model_breaking": true,
+  "time": 1,
+  "space": 32,
+  "new_colab_link": "https://colab.research.google.com/drive/1mg2Eo5RFfZhPg75WOpXEVOR9TMb9UTpz",
+  "github_link": "https://github.com/MSFT-Codeforces/two-sigil_orientation"
+}

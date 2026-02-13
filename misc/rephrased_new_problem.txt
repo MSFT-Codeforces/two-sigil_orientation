@@ -1,0 +1,479 @@
+## Problem: The Archive of Two Sigils (Hard)
+
+Deep under an ancient archive lie **n chambers** (numbered \(1\) to \(n\)). The archivists built two kinds of connections:
+
+1. **Silent corridors** — \(p\) undirected links. You may walk through any number of silent corridors at any time.
+2. **Glyph doors** — \(m\) undirected links. Each glyph door must be permanently set to allow passage in **exactly one direction**.  
+   Every glyph door also carries a **sigil** \(c\in\{0,1\}\).
+
+Passing through a glyph door **in its allowed direction** is called a **glyph step**, and the step’s sigil is the door’s \(c\).
+
+A complete choice of directions for all glyph doors is called **calm** if:
+
+> No explorer can make **two glyph steps of the same sigil consecutively**, even if they are allowed to walk through any number of silent corridors between those two glyph steps.
+
+### Useful equivalent view
+If you **contract** each connected component of silent corridors into a single “super‑chamber”, then for each sigil \(c\), in the directed graph formed by only sigil‑\(c\) glyph doors between super‑chambers, there must be **no directed path of length 2**.
+
+---
+
+## Additional rules (constraints)
+
+You must satisfy all of the following:
+
+### A) Chamber edicts (per sigil)
+Each edict is \((x, c, t)\) where \(x\) is a chamber, \(c\in\{0,1\}\), \(t\in\{0,1\}\):
+
+- \(t=0\): chamber \(x\) must behave as a **Source** for sigil \(c\): every incident sigil‑\(c\) glyph door must point **outward** from \(x\).
+- \(t=1\): chamber \(x\) must behave as a **Sink** for sigil \(c\): every incident sigil‑\(c\) glyph door must point **into** \(x\).
+
+If chamber \(x\) has **no incident glyph doors of sigil \(c\)**, that edict does nothing.
+
+---
+
+### B) Parity pacts (between silent-corridor components; sigils may differ)
+Each pact is \((a, c_a, b, c_b, w)\) with \(w\in\{0,1\}\).
+
+Let \(A\) be the silent‑corridor component containing \(a\), and \(B\) the one containing \(b\).  
+Each component has a binary “role” per sigil: **Source = 0**, **Sink = 1**.
+
+The pact enforces:
+\[
+\text{role}[A][c_a] \oplus \text{role}[B][c_b] = w.
+\]
+
+---
+
+### C) Manufacturer locks (fixed output bits)
+Each lock is \((i, b)\) forcing the \(i\)-th glyph door’s output bit (defined below) to be \(b\in\{0,1\}\).
+
+---
+
+## Output encoding
+
+Glyph doors are numbered \(1..m\). Door \(i\) connects \((u_i, v_i)\) and has sigil \(c_i\).
+
+Output a binary string \(s\) of length \(m\):
+
+- \(s_i=0\): door \(i\) is oriented \(u_i \to v_i\)
+- \(s_i=1\): door \(i\) is oriented \(v_i \to u_i\)
+
+Among all **calm** configurations satisfying **all** edicts, pacts, and locks, output the **lexicographically smallest** valid string (where `'0' < '1'`).
+
+---
+
+## Input Format
+
+```
+n m p k r q
+u1 v1 c1
+...
+um vm cm
+a1 b1
+...
+ap bp
+x1 c1 t1
+...
+xk ck tk
+A1 CA1 B1 CB1 W1
+...
+Ar CAr Br CBr Wr
+id1 b1
+...
+idq bq
+```
+
+- \(2 \le n \le 2\cdot 10^5\)
+- \(0 \le m,p,k,r,q \le 2\cdot 10^5\)
+- all \(c\), \(t\), \(w\), \(b\) are in \(\{0,1\}\)
+
+---
+
+## Output Format
+
+- If impossible: print `NO`
+- Otherwise:
+  - print `YES`
+  - print the lexicographically smallest valid binary string of length \(m\) (print an empty line if \(m=0\))
+
+---
+
+## Sample Tests
+
+### Sample 1
+Input
+```
+4 3 1 0 0 0
+1 2 0
+2 3 0
+3 4 1
+1 3
+```
+
+Output
+```
+YES
+010
+```
+
+### Sample 2
+Input
+```
+2 1 1 0 0 0
+1 2 0
+1 2
+```
+
+Output
+```
+NO
+```
+
+### Sample 3
+Input
+```
+3 2 0 1 0 1
+1 2 0
+2 3 0
+2 0 1
+1 0
+```
+
+Output
+```
+YES
+01
+```
+
+---
+
+# Editorial (Complete)
+
+## 1) Contract silent corridors
+Silent corridors are undirected and free to traverse, so only their connected components matter.
+
+Let \(\text{comp}(x)\) be the component id of chamber \(x\) in the silent-corridor graph. After contraction, the explorer can move freely within a component between glyph steps.
+
+---
+
+## 2) What “calm” really means
+Fix a sigil \(c\). Consider only glyph doors of sigil \(c\) between contracted components.
+
+A directed path of length 2 exists iff some component has **at least one incoming and at least one outgoing** sigil‑\(c\) door (take an incoming edge into it, then an outgoing edge out of it).
+
+So “no directed path of length 2” is equivalent to:
+
+> For every contracted component \(V\) and sigil \(c\), **all incident sigil‑\(c\) doors are oriented the same way**: either all leave \(V\) or all enter \(V\).
+
+Define a boolean variable for each (component, sigil):
+- \(X[V][c]=0\): component \(V\) is a **Source** for sigil \(c\) (all such doors go out)
+- \(X[V][c]=1\): component \(V\) is a **Sink** for sigil \(c\) (all such doors go in)
+
+Now take a sigil‑\(c\) glyph door between components \(U\) and \(V\). Calmness forces it to go **Source \(\to\) Sink**, hence:
+\[
+X[U][c] \oplus X[V][c] = 1.
+\]
+If \(U=V\), this becomes \(0=1\), impossible.
+
+Also, with the required output encoding, for door \(i\):
+\[
+s_i = X[\text{comp}(u_i)][c_i].
+\]
+
+---
+
+## 3) Every rule becomes an XOR constraint
+Let each variable be a node in a 2‑SAT-like XOR system: one node for each \((\text{component}, c)\). There are \(2C\) such variables.
+
+Constraints:
+
+1. **Each glyph door** \(i\) of sigil \(c_i\) between components \(U,V\):
+   \[
+   X[U][c_i] \oplus X[V][c_i] = 1
+   \]
+
+2. **Edict** \((x,c,t)\): if chamber \(x\) has at least one incident sigil‑\(c\) glyph door, then
+   \[
+   X[\text{comp}(x)][c] = t
+   \]
+   Otherwise ignore (vacuous).
+
+3. **Parity pact** \((a,c_a,b,c_b,w)\):
+   \[
+   X[\text{comp}(a)][c_a] \oplus X[\text{comp}(b)][c_b] = w
+   \]
+
+4. **Manufacturer lock** \((i,b)\): since \(s_i = X[\text{comp}(u_i)][c_i]\),
+   \[
+   X[\text{comp}(u_i)][c_i] = b
+   \]
+
+So we just need to solve XOR equations with some fixed variables.
+
+---
+
+## 4) Solving XOR constraints with a DSU-with-parity
+Use a Disjoint Set Union (Union-Find) structure that stores for each node:
+- its parent
+- the XOR between the node’s value and its parent’s value
+
+This supports constraints:
+- \(val(a)\oplus val(b)=w\) (union with parity)
+- \(val(a)=v\) (fix the root’s value accordingly)
+
+Any contradiction ⇒ `NO`.
+
+---
+
+## 5) Lexicographically smallest string
+Within one parity-DSU connected component, if nothing fixed it yet, all values can be flipped simultaneously without breaking XOR constraints. That flip changes every output bit depending on variables in that DSU component.
+
+To get lexicographically smallest \(s\):
+- scan doors \(i=1..m\)
+- door \(i\) outputs \(s_i = X[\text{comp}(u_i)][c_i]\)
+- if the DSU component of that variable is still unfixed, set it so that this variable becomes **0** (making \(s_i=0\))
+
+This greedy choice is optimal because it decides the earliest position that the component can influence.
+
+---
+
+## 6) Complexity
+All operations are near-linear:
+\[
+O((n+m+p+k+r+q)\,\alpha(n))
+\]
+which fits the constraints.
+
+---
+
+# Reference Implementation (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+// Plain DSU for contracting silent corridors
+struct DSU {
+    vector<int> p, sz;
+    DSU(int n=0){ init(n); }
+    void init(int n){
+        p.resize(n+1);
+        sz.assign(n+1, 1);
+        iota(p.begin(), p.end(), 0);
+    }
+    int find(int x){
+        while(p[x] != x){
+            p[x] = p[p[x]];
+            x = p[x];
+        }
+        return x;
+    }
+    void unite(int a,int b){
+        a = find(a); b = find(b);
+        if(a == b) return;
+        if(sz[a] < sz[b]) swap(a,b);
+        p[b] = a;
+        sz[a] += sz[b];
+    }
+};
+
+// Parity DSU for XOR constraints on nodes 0..N-1.
+// xr[x] = value(x) XOR value(parent[x])
+// val[root] = fixed value(root) in {0,1} or -1 if free
+struct ParityDSU {
+    int n;
+    vector<int> parent, sz, xr, val;
+
+    ParityDSU(int n=0){ init(n); }
+    void init(int n_){
+        n = n_;
+        parent.resize(n);
+        sz.assign(n, 1);
+        xr.assign(n, 0);
+        val.assign(n, -1);
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    // returns {root, value(x) XOR value(root)}
+    pair<int,int> findp(int x){
+        static vector<int> st;
+        st.clear();
+
+        int v = x, acc = 0;
+        while(parent[v] != v){
+            st.push_back(v);
+            acc ^= xr[v];
+            v = parent[v];
+        }
+        int root = v;
+
+        // Path compression:
+        int t = acc;
+        for(int node : st){
+            int old = xr[node];
+            parent[node] = root;
+            xr[node] = t;
+            t ^= old;
+        }
+        return {root, acc};
+    }
+
+    // enforce value(a) XOR value(b) = w
+    bool unite(int a,int b,int w){
+        auto [ra, xa] = findp(a);
+        auto [rb, xb] = findp(b);
+
+        if(ra == rb) return ((xa ^ xb) == w);
+
+        if(sz[ra] < sz[rb]){
+            swap(ra, rb);
+            swap(xa, xb);
+        }
+
+        // Attach rb under ra.
+        parent[rb] = ra;
+        xr[rb] = xa ^ xb ^ w; // value(rb) XOR value(ra)
+        sz[ra] += sz[rb];
+
+        // If rb's root had a fixed value, transfer it
+        if(val[rb] != -1){
+            int implied_ra = val[rb] ^ xr[rb]; // value(ra)
+            if(val[ra] == -1) val[ra] = implied_ra;
+            else if(val[ra] != implied_ra) return false;
+        }
+        return true;
+    }
+
+    // enforce value(x) = v
+    bool assign(int x,int v){
+        auto [r, px] = findp(x);
+        int needRoot = v ^ px;
+        if(val[r] == -1){ val[r] = needRoot; return true; }
+        return val[r] == needRoot;
+    }
+
+    void finalize_free_as_zero(){
+        for(int i=0;i<n;i++){
+            auto [r, px] = findp(i);
+            (void)px;
+            if(val[r] == -1) val[r] = 0;
+        }
+    }
+
+    int get(int x){
+        auto [r, px] = findp(x);
+        return val[r] ^ px;
+    }
+};
+
+int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n,m,p,k,r,q;
+    cin >> n >> m >> p >> k >> r >> q;
+
+    vector<int> u(m+1), v(m+1), sig(m+1);
+    vector<array<int,2>> deg(n+1, {0,0});
+
+    for(int i=1;i<=m;i++){
+        cin >> u[i] >> v[i] >> sig[i];
+        deg[u[i]][sig[i]]++;
+        deg[v[i]][sig[i]]++;
+    }
+
+    DSU silent(n);
+    for(int i=0;i<p;i++){
+        int a,b; cin >> a >> b;
+        silent.unite(a,b);
+    }
+
+    vector<int> root(n+1);
+    for(int i=1;i<=n;i++) root[i] = silent.find(i);
+
+    vector<int> uniq;
+    uniq.reserve(n);
+    for(int i=1;i<=n;i++) uniq.push_back(root[i]);
+    sort(uniq.begin(), uniq.end());
+    uniq.erase(unique(uniq.begin(), uniq.end()), uniq.end());
+
+    vector<int> idOfRoot(n+1, -1);
+    for(int i=0;i<(int)uniq.size();i++) idOfRoot[uniq[i]] = i;
+
+    auto compId = [&](int x)->int{
+        return idOfRoot[root[x]];
+    };
+
+    int C = (int)uniq.size();
+    auto idx = [&](int comp, int c)->int{
+        return comp*2 + c; // 0..2C-1
+    };
+
+    vector<int> cu(m+1), cv(m+1);
+    for(int i=1;i<=m;i++){
+        cu[i] = compId(u[i]);
+        cv[i] = compId(v[i]);
+        if(cu[i] == cv[i]){
+            cout << "NO\n";
+            return 0;
+        }
+    }
+
+    ParityDSU dsu(2*C);
+    bool ok = true;
+
+    // Calmness constraints from glyph doors
+    for(int i=1;i<=m && ok;i++){
+        ok &= dsu.unite(idx(cu[i], sig[i]), idx(cv[i], sig[i]), 1);
+    }
+
+    // Chamber edicts
+    for(int i=0;i<k && ok;i++){
+        int x,c,t; cin >> x >> c >> t;
+        if(deg[x][c] == 0) continue; // vacuous
+        ok &= dsu.assign(idx(compId(x), c), t);
+    }
+
+    // Parity pacts
+    for(int i=0;i<r && ok;i++){
+        int a,ca,b,cb,w; cin >> a >> ca >> b >> cb >> w;
+        int A = compId(a), B = compId(b);
+        int va = idx(A, ca), vb = idx(B, cb);
+        if(va == vb){
+            if(w == 1) ok = false;
+        }else{
+            ok &= dsu.unite(va, vb, w);
+        }
+    }
+
+    // Manufacturer locks on output bits
+    for(int i=0;i<q && ok;i++){
+        int id,b; cin >> id >> b;
+        ok &= dsu.assign(idx(cu[id], sig[id]), b); // s_id = X[comp(u_id)][sig_id]
+    }
+
+    if(!ok){
+        cout << "NO\n";
+        return 0;
+    }
+
+    // Greedy lexicographic minimization of s
+    for(int i=1;i<=m;i++){
+        int var = idx(cu[i], sig[i]);   // s_i equals this variable
+        auto [rt, px] = dsu.findp(var); // px = var XOR root
+        if(dsu.val[rt] == -1){
+            // want var = 0 => root = px
+            dsu.val[rt] = px;
+        }
+    }
+    dsu.finalize_free_as_zero();
+
+    string ans(m, '0');
+    for(int i=1;i<=m;i++){
+        ans[i-1] = char('0' + dsu.get(idx(cu[i], sig[i])));
+    }
+
+    cout << "YES\n" << ans << "\n";
+    return 0;
+}
+```

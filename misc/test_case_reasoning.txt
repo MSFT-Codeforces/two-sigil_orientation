@@ -1,0 +1,95 @@
+## Corrections / factual review of the earlier reasoning
+
+Most of the reasoning was consistent with the statement. The main place that needed tightening was how **edicts interact with silent-component contraction** (edicts are per-chamber and can be *vacuous*), plus clarifying why **intra-component glyph doors** are impossible under the calm condition.
+
+Below is the corrected reasoning (still “reasoning only”, no concrete testcases).
+
+---
+
+## 1) Input range boundaries (min/max)
+
+- **`m=0`**: must output `YES` and then an **empty line** (string of length 0). Also ensure constraints (`k,r,q`) don’t accidentally assume existence of edges.
+- **`p=0`**: every chamber is its own silent component; calm constraints apply directly to chambers.
+- **All constraint counts zero**: only calm matters; should return lexicographically smallest among all calm orientations.
+- **Maximum sizes** near `2e5` for each of `m,p,k,r,q` to stress DSU, graph construction, constraint propagation, and I/O.
+- **Extreme component structures**:
+  - All nodes in one silent component (huge contraction).
+  - All nodes isolated by silent corridors (no contraction).
+
+---
+
+## 2) Structural edge cases
+
+### A. Silent-corridor contraction edge cases
+
+- **Glyph door within one silent component** (`comp(u)=comp(v)`):
+  - This is **always impossible** for calm orientations: after contraction it becomes a directed self-loop; a self-loop immediately yields a directed path of length 2 (`V→V→V`, reusing the loop), violating the condition.
+  - Independently, it also contradicts the “role” notion: the same edge would be simultaneously “into” and “out of” the component.
+- **Components/sigils with zero incident glyph doors**:
+  - `role[V][c]` is still a valid boolean for pacts, but calm imposes no restriction on it if there are no incident sigil-`c` doors.
+  - Chamber edicts on `(x,c)` are *vacuous* if chamber `x` has no incident sigil-`c` doors (even if other vertices in the same component do have such doors).
+
+### B. Calm condition structure (post-contraction)
+
+- Calm (“no directed path of length 2” for each sigil graph) is equivalent to:
+  - For every contracted node `V` and sigil `c`, `V` cannot have **both** an incoming and an outgoing sigil-`c` edge.
+  - Thus every node is a pure **source** (all out) or pure **sink** (all in) for that sigil (or isolated).
+- This implies the underlying undirected graph of sigil-`c` edges between components must be **bipartite**:
+  - **Odd cycle** in the sigil-`c` component-graph ⇒ impossible (`NO`).
+  - Even cycles / forests are potentially satisfiable.
+
+### C. Parallel / duplicate edges
+
+- **Multiple sigil-`c` glyph doors between the same two contracted components**:
+  - Under calm, once `role` values are fixed, all such edges must orient consistently (same direction). Good for catching solutions that treat edges independently.
+- **Same endpoints but different sigils**:
+  - Must be handled independently (separate role variables per sigil).
+
+### D. Edicts (chamber constraints) — corrected nuance
+
+- **Edict on chamber with no incident sigil-`c` glyph doors**: truly imposes **no** restriction (even if the chamber’s silent component has other sigil-`c` doors elsewhere).
+- **Multiple edicts on the same `(x,c)`**:
+  - consistent repeats OK; conflicting (`out` vs `in`) ⇒ `NO`.
+- **Edicts on different chambers inside the same silent component**:
+  - They only “collapse” to the same component-level role **if they are non-vacuous** (i.e., each chamber actually touches at least one sigil-`c` door).
+  - If both are non-vacuous and demand opposite directions, that should force `NO` (since calm forces all sigil-`c` doors of that component to share one direction).
+
+### E. Parity pacts
+
+- **Self-constraint**: if `comp(a)=comp(b)` and `c_a=c_b`, then `role ⊕ role = w`, so must have `w=0` else `NO`. Easy to mishandle.
+- **Cross-sigil within same component**: `comp(a)=comp(b)` and `c_a≠c_b` ties `role[V][0]` to `role[V][1]`.
+- **Large parity components**: long chains / dense pact graphs to stress propagation and contradiction detection.
+
+### F. Manufacturer locks
+
+- Conflicting locks on the same door ⇒ `NO`.
+- Lock-implied orientation must match endpoint roles; good for catching “bit-to-direction” mapping bugs.
+- Locked door with `comp(u)=comp(v)` should still be `NO` (self-loop impossible), regardless of locked bit.
+
+---
+
+## 3) Stress / worst-case patterns
+
+- **Lexicographic difficulty**: instances where setting early bit `0` looks locally valid but leads to a contradiction later, forcing bit `1`. Catches incorrect greedy algorithms that don’t test feasibility of the suffix.
+- **Skewed distributions**:
+  - Very few silent components but huge `m` (many edges concentrated between a handful of components).
+  - Almost all glyph doors having the same sigil (maximizes bipartite/calm pressure on one sigil graph).
+- **Many constraints**: pacts/edicts/locks close to limits, forming one giant connected constraint system.
+
+---
+
+## 4) Common implementation mistakes to target
+
+- Forgetting to contract by silent corridors before building calm constraints / applying pacts at component level.
+- Treating edicts as component-wide even when they are vacuous at the chamber (degree-0 for that sigil) level.
+- Mischaracterizing calm as something like “bounded outdegree” rather than “no node has both in and out”.
+- Wrong XOR polarity on “edge endpoints must differ” (for same-sigil edges between components).
+- Wrong mapping between output bit `s_i` and roles at endpoints:
+  - `s_i=0` means `u→v`, so for that sigil: `role[comp(u)]=0` (out), `role[comp(v)]=1` (in).
+- Output formatting when `m=0`.
+
+---
+
+## 5) Invalid input
+
+Not needed under the given constraints (indices/ranges are guaranteed).

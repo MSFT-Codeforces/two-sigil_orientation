@@ -1,0 +1,52 @@
+What if the given graph will contain a cycle of odd length? It will mean that some two consecutive edges of this cycle will be oriented in the same way and will form a path of length two.
+
+What if there is no cycles of odd length in this graph? Then it is bipartite. Let's color it and see what we got. We got some vertices in the left part, some vertices in the right part and all edges connecting vertices from different parts. Let's orient all edges such that them will go from the left part to the right part. That's it.
+
+**Solution**
+
+```cpp
+#include <bits/stdc++.h>
+#define mem(u, v) memset(u, v, sizeof(u))
+#define INF 0x3f3f3f3f
+#define pii pair<int, int >
+#define LL long long
+#define mid (l + r) / 2
+#define lowbit(x) x & -x
+using namespace std;
+const int N = 1e6 + 7;
+
+bool flag = true;
+vector<int > p[N];
+int vis[N], u[N], v[N];
+
+void dfs(int x, int r, int fa){
+	int len = p[x].size();
+	vis[x] = r;
+	for (int i = 0; i < len; i++){
+		if (p[x][i] == fa) continue;
+		if (vis[p[x][i]] == -1){
+			dfs(p[x][i], r ^ 1, x);
+		} else if (vis[p[x][i]] == r){
+			flag = false;
+		}
+	}
+}
+
+int main(){
+	int n, m;
+	scanf("%d%d", &n, &m);
+	for (int i = 1; i <= m; i++){
+		scanf("%d%d", &u[i], &v[i]);
+		p[u[i]].push_back(v[i]);
+		p[v[i]].push_back(u[i]);
+	} 
+	mem(vis, -1);
+	dfs(1, 0, 0);
+	if (!flag) printf("NO");
+	else {
+		printf("YES\n");
+		for (int i = 1; i <= m; i++) printf("%d", vis[u[i]] > vis[v[i]]);
+	}
+	return 0;
+}
+```

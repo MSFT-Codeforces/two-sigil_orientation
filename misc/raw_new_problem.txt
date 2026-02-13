@@ -1,0 +1,449 @@
+## Problem: Aerostat City’s **Dual‑Burst** Blueprint (Hard)
+
+In Aerostat, there are \(n\) platforms (numbered \(1\) to \(n\)) and two travel systems:
+
+- **Service tubes**: \(p\) undirected edges (always two‑way).
+- **Burst‑lanes**: \(m\) undirected edges; each must be oriented one‑way by you, and each has a **color** \(c\in\{0,1\}\).
+
+A drone may traverse any number of service tubes for free. Traversing a burst‑lane **in its configured direction** is called a **burst**, and it has the burst‑lane’s color.
+
+A configuration of all burst‑lanes is called **stable** if:
+
+> It is impossible to perform **two bursts of the same color consecutively**, even if the drone is allowed to traverse any number of service tubes between the two bursts.
+
+Equivalently (useful): if you contract each connected component of service tubes into a single super‑platform, then for each color \(c\), in the directed graph consisting only of color‑\(c\) burst‑lanes between super‑platforms, there is **no directed path of length 2**.
+
+You must also satisfy three kinds of constraints.
+
+---
+
+### 1) Platform mandates (per color)
+
+Each mandate is \((x, c, t)\) where \(x\) is a platform, \(c\in\{0,1\}\), \(t\in\{0,1\}\):
+
+- \(t=0\): for color \(c\), platform \(x\) is an **Emitter** — every incident burst‑lane of color \(c\) must point **out of** \(x\).
+- \(t=1\): for color \(c\), platform \(x\) is a **Collector** — every incident burst‑lane of color \(c\) must point **into** \(x\).
+
+If platform \(x\) has **no incident burst‑lanes of color \(c\)**, then that mandate imposes no restriction.
+
+---
+
+### 2) Parity clauses (between service‑tube components, mixing colors allowed)
+
+Each clause is \((a, c_a, b, c_b, w)\), where \(a,b\) are platforms and \(c_a,c_b,w\in\{0,1\}\).
+
+Let \(A\) be the service‑tube component containing \(a\), and \(B\) the component containing \(b\).
+Each component has two binary **modes**, one per color: **Emitter=0 / Collector=1**.
+
+The clause enforces:
+\[
+\text{mode}[A][c_a] \oplus \text{mode}[B][c_b] = w.
+\]
+
+---
+
+### 3) Factory presets (fixed output bits for some burst‑lanes)
+
+Each preset is \((i, b)\), \(1\le i\le m\), \(b\in\{0,1\}\), forcing the \(i\)-th burst‑lane’s output bit to be \(b\) under the encoding below.
+
+---
+
+## Output encoding (only burst‑lanes)
+
+Burst‑lanes are numbered \(1..m\). Lane \(i\) connects \((u_i, v_i)\) and has color \(c_i\).
+
+Output a binary string \(s\) of length \(m\):
+
+- \(s_i = 0\) means lane \(i\) is directed \(u_i \to v_i\)
+- \(s_i = 1\) means lane \(i\) is directed \(v_i \to u_i\)
+
+Among all **stable** configurations satisfying all mandates, parity clauses, and presets, output the **lexicographically smallest** such string (with `'0' < '1'`).
+
+---
+
+## Input Format
+
+```
+n m p k r q
+u1 v1 c1
+...
+um vm cm
+a1 b1
+...
+ap bp
+x1 c1 t1
+...
+xk ck tk
+A1 CA1 B1 CB1 W1
+...
+Ar CAr Br CBr Wr
+id1 b1
+...
+idq bq
+```
+
+- \(2 \le n \le 2\cdot 10^5\)
+- \(0 \le m,p,k,r,q \le 2\cdot 10^5\)
+- Colors and bits are in \(\{0,1\}\).
+
+---
+
+## Output Format
+
+- If impossible, print:
+  - `NO`
+- Otherwise print:
+  - `YES`
+  - the lexicographically smallest valid binary string of length \(m\) (print an empty line if \(m=0\)).
+
+---
+
+# Editorial (Complete Solution)
+
+## 1) Contract service‑tube components
+
+Service tubes are undirected, so they form connected components. Contract each component into a super‑platform. Between bursts, the drone may traverse any number of service tubes, so inside a contracted super‑platform it can move freely “between bursts”.
+
+Let each original platform \(x\) belong to component \(\text{comp}(x)\).
+
+---
+
+## 2) Stability ⇔ per‑color purity
+
+Fix a color \(c\). Consider the directed graph on contracted components containing only color‑\(c\) burst‑lanes.
+
+A directed path of length 2 exists iff there is a node with at least one incoming and at least one outgoing edge (pick an incoming edge into the node, then an outgoing edge leaving it).
+
+So “no directed path of length 2” is equivalent to:
+
+> For every contracted component \(V\), all incident color‑\(c\) burst‑lanes are oriented **all out** or **all in**.
+
+Therefore for each component \(V\) and each color \(c\), define a boolean:
+- \(X[V][c]=0\): \(V\) is an **Emitter** for color \(c\) (all color‑\(c\) burst‑lanes go out of \(V\))
+- \(X[V][c]=1\): \(V\) is a **Collector** for color \(c\) (all color‑\(c\) burst‑lanes go into \(V\))
+
+For a burst‑lane \(i\) of color \(c_i\) connecting components \(U=\text{comp}(u_i)\) and \(V=\text{comp}(v_i)\), stability forces the direction to be Emitter \(\to\) Collector, hence:
+\[
+X[U][c_i] \oplus X[V][c_i] = 1.
+\]
+If \(U=V\), this becomes \(0=1\), so the instance is immediately impossible.
+
+Also, under the output encoding:
+- if \(X[U][c_i]=0\) then lane \(i\) must be \(u_i\to v_i\), so \(s_i=0\)
+- if \(X[U][c_i]=1\) then lane \(i\) must be \(v_i\to u_i\), so \(s_i=1\)
+
+Thus:
+\[
+s_i = X[\text{comp}(u_i)][c_i].
+\]
+
+---
+
+## 3) All constraints become XOR equations
+
+Let the variables be all pairs \((V,c)\). There are \(2C\) variables, where \(C\) is the number of service components.
+
+### Burst‑lanes
+For each burst‑lane \(i\):
+\[
+X[U][c_i] \oplus X[V][c_i] = 1.
+\]
+
+### Mandates \((x,c,t)\)
+If platform \(x\) has at least one incident burst‑lane of color \(c\), then:
+\[
+X[\text{comp}(x)][c] = t.
+\]
+If \(x\) has no incident burst‑lanes of color \(c\), the mandate is vacuous and can be ignored.
+
+### Parity clauses \((a,c_a,b,c_b,w)\)
+\[
+X[\text{comp}(a)][c_a] \oplus X[\text{comp}(b)][c_b] = w.
+\]
+
+### Presets \((i,b)\)
+Since \(s_i = X[\text{comp}(u_i)][c_i]\), the preset enforces:
+\[
+X[\text{comp}(u_i)][c_i] = b.
+\]
+
+So we need to solve a system of XOR equalities and fixed assignments.
+
+---
+
+## 4) Solve with DSU with parity
+
+Use a Union‑Find structure maintaining for each node:
+- `parent[x]`
+- `xr[x] = value(x) XOR value(parent[x])`
+
+Then we can enforce constraints of the form:
+- \(value(a)\oplus value(b)=w\) via union
+- \(value(a)=v\) via assigning the root value (or checking consistency)
+
+If a contradiction is found at any point, answer is `NO`.
+
+---
+
+## 5) Lexicographically smallest output
+
+After all constraints, each parity‑DSU connected component is either:
+- fully fixed, or
+- free up to a global flip (all values XOR 1), which preserves all XOR equations.
+
+The output bit \(s_i\) equals exactly one variable \(X[\text{comp}(u_i)][c_i]\). Flipping a DSU component flips all bits whose variables lie in it.
+
+To minimize lexicographically:
+- scan edges \(i=1..m\)
+- let \(v_i\) be the variable used for \(s_i\)
+- if \(v_i\)’s DSU root is still free, choose the root value so that \(v_i=0\) (making \(s_i=0\))
+
+This greedy step is optimal because it fixes the earliest position where that free component can affect the string.
+
+---
+
+## 6) Complexity
+
+All operations are near‑linear:
+\[
+O((n+m+p+k+r+q)\,\alpha(n)).
+\]
+
+---
+
+# Reference Implementation (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+struct DSU {
+    vector<int> p, sz;
+    DSU(int n=0){ init(n); }
+    void init(int n){
+        p.resize(n+1);
+        sz.assign(n+1, 1);
+        iota(p.begin(), p.end(), 0);
+    }
+    int find(int x){
+        while(p[x] != x){
+            p[x] = p[p[x]];
+            x = p[x];
+        }
+        return x;
+    }
+    void unite(int a,int b){
+        a = find(a); b = find(b);
+        if(a == b) return;
+        if(sz[a] < sz[b]) swap(a,b);
+        p[b] = a;
+        sz[a] += sz[b];
+    }
+};
+
+// Parity DSU over nodes 0..N-1.
+// xr[x] = value(x) XOR value(parent[x])
+// For each root r: val[r] is fixed value(root) (0/1) or -1 if free.
+struct ParityDSU {
+    int n;
+    vector<int> parent, sz, xr, val;
+
+    ParityDSU(int n=0){ init(n); }
+    void init(int n_){
+        n = n_;
+        parent.resize(n);
+        sz.assign(n, 1);
+        xr.assign(n, 0);
+        val.assign(n, -1);
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    // returns {root, value(x) XOR value(root)}
+    pair<int,int> findp(int x){
+        static vector<int> st;
+        st.clear();
+
+        int v = x;
+        int acc = 0;
+        while(parent[v] != v){
+            st.push_back(v);
+            acc ^= xr[v];
+            v = parent[v];
+        }
+        int root = v;
+
+        // Path compression:
+        // Let t = value(current_node) XOR value(root).
+        // For x, t starts as acc = value(x) XOR value(root).
+        int t = acc;
+        for(int node : st){
+            int old = xr[node];   // value(node) XOR value(old_parent)
+            parent[node] = root;
+            xr[node] = t;         // value(node) XOR value(root)
+            t ^= old;             // becomes value(old_parent) XOR value(root)
+        }
+        return {root, acc};
+    }
+
+    // enforce value(a) XOR value(b) = w
+    bool unite(int a,int b,int w){
+        auto [ra, xa] = findp(a);
+        auto [rb, xb] = findp(b);
+
+        if(ra == rb) return ((xa ^ xb) == w);
+
+        if(sz[ra] < sz[rb]){
+            swap(ra, rb);
+            swap(xa, xb);
+        }
+
+        // Attach rb under ra.
+        // Need: value(rb) XOR value(ra) = xa ^ xb ^ w
+        parent[rb] = ra;
+        xr[rb] = xa ^ xb ^ w;
+        sz[ra] += sz[rb];
+
+        // Propagate fixed root values if any.
+        if(val[rb] != -1){
+            int implied_ra = val[rb] ^ xr[rb]; // value(ra)
+            if(val[ra] == -1) val[ra] = implied_ra;
+            else if(val[ra] != implied_ra) return false;
+        }
+        return true;
+    }
+
+    // enforce value(x) = v
+    bool assign(int x,int v){
+        auto [r, px] = findp(x);
+        int needRoot = v ^ px; // value(root)
+        if(val[r] == -1){ val[r] = needRoot; return true; }
+        return val[r] == needRoot;
+    }
+
+    void finalize_free_as_zero(){
+        for(int i=0;i<n;i++){
+            auto [r, px] = findp(i);
+            (void)px;
+            if(val[r] == -1) val[r] = 0;
+        }
+    }
+
+    int get(int x){
+        auto [r, px] = findp(x);
+        return val[r] ^ px;
+    }
+};
+
+int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n,m,p,k,r,q;
+    cin >> n >> m >> p >> k >> r >> q;
+
+    vector<int> u(m+1), v(m+1), col(m+1);
+    vector<array<int,2>> deg(n+1, {0,0});
+
+    for(int i=1;i<=m;i++){
+        cin >> u[i] >> v[i] >> col[i];
+        deg[u[i]][col[i]]++;
+        deg[v[i]][col[i]]++;
+    }
+
+    DSU dsuServ(n);
+    for(int i=0;i<p;i++){
+        int a,b; cin >> a >> b;
+        dsuServ.unite(a,b);
+    }
+
+    vector<int> root(n+1);
+    for(int i=1;i<=n;i++) root[i] = dsuServ.find(i);
+
+    vector<int> uniq;
+    uniq.reserve(n);
+    for(int i=1;i<=n;i++) uniq.push_back(root[i]);
+    sort(uniq.begin(), uniq.end());
+    uniq.erase(unique(uniq.begin(), uniq.end()), uniq.end());
+
+    vector<int> idOfRoot(n+1, -1);
+    for(int i=0;i<(int)uniq.size();i++) idOfRoot[uniq[i]] = i;
+
+    auto compId = [&](int x)->int{
+        return idOfRoot[root[x]];
+    };
+
+    int C = (int)uniq.size();
+    auto idx = [&](int comp, int c)->int{
+        return comp*2 + c; // 0..2C-1
+    };
+
+    // Components of burst endpoints
+    vector<int> cu(m+1), cv(m+1);
+    for(int i=1;i<=m;i++){
+        cu[i] = compId(u[i]);
+        cv[i] = compId(v[i]);
+        if(cu[i] == cv[i]){
+            // X[U][c] XOR X[U][c] = 1 impossible
+            cout << "NO\n";
+            return 0;
+        }
+    }
+
+    ParityDSU dsu(2*C);
+    bool ok = true;
+
+    // Burst-lanes constraints: endpoints differ for that color
+    for(int i=1;i<=m && ok;i++){
+        ok &= dsu.unite(idx(cu[i], col[i]), idx(cv[i], col[i]), 1);
+    }
+
+    // Mandates: (x, c, t)
+    for(int i=0;i<k && ok;i++){
+        int x,c,t; cin >> x >> c >> t;
+        if(deg[x][c] == 0) continue; // vacuous
+        ok &= dsu.assign(idx(compId(x), c), t);
+    }
+
+    // Parity clauses: (a, ca, b, cb, w)
+    for(int i=0;i<r && ok;i++){
+        int a,ca,b,cb,w; cin >> a >> ca >> b >> cb >> w;
+        int A = compId(a), B = compId(b);
+        int va = idx(A, ca), vb = idx(B, cb);
+        if(va == vb){
+            if(w == 1) ok = false;
+        }else{
+            ok &= dsu.unite(va, vb, w);
+        }
+    }
+
+    // Presets: (id, bit) where bit = s_id
+    for(int i=0;i<q && ok;i++){
+        int id,b; cin >> id >> b;
+        ok &= dsu.assign(idx(cu[id], col[id]), b);
+    }
+
+    if(!ok){
+        cout << "NO\n";
+        return 0;
+    }
+
+    // Greedy lexicographic minimization of s
+    for(int i=1;i<=m;i++){
+        int var = idx(cu[i], col[i]);       // s_i equals this variable
+        auto [rt, px] = dsu.findp(var);     // px = var XOR root
+        if(dsu.val[rt] == -1){
+            // want var = 0 => root = px
+            dsu.val[rt] = px;
+        }
+    }
+    dsu.finalize_free_as_zero();
+
+    string ans(m, '0');
+    for(int i=1;i<=m;i++){
+        ans[i-1] = char('0' + dsu.get(idx(cu[i], col[i])));
+    }
+
+    cout << "YES\n" << ans << "\n";
+    return 0;
+}
+```

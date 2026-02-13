@@ -1,0 +1,129 @@
+**Problem Statement**
+You are given a connected undirected simple graph with \(n\) vertices and \(m\) edges (no self-loops and no multiple edges).
+
+You must assign a direction to every edge so that in the resulting directed graph there is **no directed path of length at least 2** (here, path length means the number of edges on the path).  
+In other words, there must not exist three vertices \(a,b,c\) such that the directed edges \(a \to b\) and \(b \to c\) both exist.
+
+Determine whether such an orientation is possible, and if it is, output any valid orientation.
+
+**Input Format**
+- The first line contains two integers \(n\) and \(m\) \((2 \le n \le 2\cdot 10^5,\; n-1 \le m \le 2\cdot 10^5)\) — the number of vertices and edges.
+- The next \(m\) lines describe the edges in the order \(1 \ldots m\).  
+  Edge \(i\) is given by two integers \(u_i, v_i\) \((1 \le u_i, v_i \le n,\; u_i \ne v_i)\).
+
+It is guaranteed that:
+- the graph is connected;
+- there are no multiple edges (neither \((u_i,v_i)\) nor \((v_i,u_i)\) appears twice).
+
+**Output Format**
+- If it is impossible, print:
+  - `NO`
+- Otherwise print:
+  - `YES`
+  - a binary string of length \(m\). For edge \(i\):
+    - output `0` if it is directed \(u_i \to v_i\),
+    - output `1` if it is directed \(v_i \to u_i\).
+
+**Examples**
+Input:
+```
+6 5
+1 5
+2 1
+1 4
+3 1
+6 1
+```
+
+Output:
+```
+YES
+10100
+```
+
+**Editorial**
+A directed path of length 2 exists iff there is some vertex that has at least one incoming edge and at least one outgoing edge (then we can go into the vertex and leave it).
+
+So, to avoid directed paths of length \(\ge 2\), **every vertex must be of exactly one type**:
+- either a *source* (all incident edges go out),
+- or a *sink* (all incident edges go in).
+
+That means every undirected edge must go from a source to a sink. Therefore, the vertices can be split into two parts:
+- left part = sources,
+- right part = sinks,
+
+and **every edge connects different parts**. This is exactly the definition of a **bipartite graph**.
+
+- If the graph contains an odd cycle, it is not bipartite, and no such orientation exists (on an odd cycle, two consecutive edges will be forced to point in the same direction somewhere, creating a directed path of length 2).
+- If the graph is bipartite, color it with two colors (0/1). Then orient every edge from color 0 to color 1. This guarantees that no vertex has both in-edges and out-edges, so no directed path of length 2 can appear.
+
+Algorithm:
+1. Run DFS/BFS to 2-color the graph and check bipartiteness.
+2. If not bipartite, print `NO`.
+3. Otherwise print `YES` and for each edge \((u_i,v_i)\):
+   - print `0` if `color[u_i] < color[v_i]` (meaning \(u_i \to v_i\)),
+   - print `1` otherwise.
+
+Complexity: \(O(n+m)\).
+
+**Code**
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int n, m;
+    cin >> n >> m;
+
+    vector<int> u(m + 1), v(m + 1);
+    vector<vector<int>> adj(n + 1);
+    for (int i = 1; i <= m; i++) {
+        cin >> u[i] >> v[i];
+        adj[u[i]].push_back(v[i]);
+        adj[v[i]].push_back(u[i]);
+    }
+
+    vector<int> color(n + 1, -1);
+    bool ok = true;
+
+    // Graph is connected, so starting from 1 is enough, but this also works in general.
+    for (int start = 1; start <= n; start++) {
+        if (color[start] != -1) continue;
+        color[start] = 0;
+
+        stack<int> st;
+        st.push(start);
+
+        while (!st.empty() && ok) {
+            int x = st.top();
+            st.pop();
+            for (int to : adj[x]) {
+                if (color[to] == -1) {
+                    color[to] = color[x] ^ 1;
+                    st.push(to);
+                } else if (color[to] == color[x]) {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if (!ok) break;
+    }
+
+    if (!ok) {
+        cout << "NO\n";
+        return 0;
+    }
+
+    cout << "YES\n";
+    for (int i = 1; i <= m; i++) {
+        // 0 means u[i] -> v[i], 1 means v[i] -> u[i]
+        cout << (color[u[i]] > color[v[i]]);
+    }
+    cout << "\n";
+    return 0;
+}
+```

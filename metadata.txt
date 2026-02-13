@@ -1,0 +1,9 @@
+# Metadata
+**Category:** - Coding
+**Topic:** - Competitive Programming
+**Subtopic:** - ["Basic Data Structures","Graph Algorithms","Graphs and Networks","Greedy Algorithms","Algorithm Complexity and Big O Notation"]
+**Difficulty:** - Hard
+**Languages:** - C++
+**Number of Approaches:** - 4, ($O(2^m)$ -> $O(V^3)$ -> $O(m(V+E))$ -> $O(N\alpha(n))$)
+**Number of Chains:** - 7
+**Model-Breaking:** - True
